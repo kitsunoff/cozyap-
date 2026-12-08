@@ -48,6 +48,15 @@ before the work it blocks), **deferred** (deliberately out of scope for now),
 | C30 | How do logs reach the console | A `logs` subresource served by an aggregated API server of ours, reading VictoriaLogs | ADR-0025 §1 |
 | C31 | Who builds the log query | The server, from the object's identity; the caller passes only a range and a filter | ADR-0025 §3 |
 | C32 | Are application logs collected already | Yes — fluent-bit in every tenant cluster ships to the tenant's VictoriaLogs | ADR-0025, context |
+| C33 | Phase 1 resource model | Standalone kinds plus a general template layer; nine kinds in `cozyap.io/v1alpha1` | ADR-0026 §2 |
+| C34 | Controllers or an aggregated API server | CRDs and controller-runtime; aggregated API only for virtual read-only resources | ADR-0026 §1 |
+| C35 | Template engine | Our own; kro not adopted | ADR-0026 §8 |
+| C36 | Can a CEL expression yield an object or a list | Yes, when the field is a single expression; interpolation always yields a string | ADR-0026 §8 |
+| C37 | Does a workload install cluster components | No. It checks `requires`; the environment owner installs components | ADR-0026 §6 |
+| C38 | Who approves access to an environment | The environment owner, via `EnvironmentAccessGrant` | ADR-0026 §4 |
+| C39 | Deleting an environment others deploy into | Blocked by a finalizer until grants are revoked; `force-delete` for administrators | ADR-0026 §3 |
+| C40 | Phase 1 builder | BuildKit with a Dockerfile; only the last build kept in status | ADR-0026 §5 |
+| C41 | Rollback and manual approval | `InstanceRevision` snapshots of rendered resources; both are a pin | ADR-0026 §9 |
 
 ## Open
 
@@ -64,6 +73,8 @@ before the work it blocks), **deferred** (deliberately out of scope for now),
 | O12 | Will a plugin mechanism be accepted upstream, and when | **the entire UI, and it is on the critical path** | if not, the fallback is a separate panel; decide early rather than after waiting |
 | O15 | Is log `follow` in the first version | UI scope | a bounded polled window may be enough at first |
 | O16 | How much free-text log filtering to expose | log UI | full LogsQL re-creates the injection problem; substring may not be enough |
+| O17 | Can `cozystack-operator` install packages into a tenant cluster | `Environment` components | fallback is a `HelmRelease` with `kubeConfig` |
+| O18 | `ImageBuild` commit tracking: polling interval, webhooks in phase 1 | `ImageBuild` | |
 | O14 | Should `cozystack-api` learn to project CRD-backed types instead | would remove the need for a plugin registry | larger change to a more load-bearing component, but serves every future extension |
 
 ## Deferred
