@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed, 2026-12-08. Defines the scope of the first implementation phase.
+Accepted, 2026-12-11; proposed 2026-12-08. Defines the scope of the first
+implementation phase. Amended by the findings of the implementation; see
+"Amendment: implementation findings".
 
 It does not retire ADR-0021…0025. It narrows them for phase 1 and replaces the
 parts that phase 1 builds differently; the table in "Relationship to other
@@ -305,3 +307,60 @@ Constraints:
 | ADR-0023 | Not in phase 1: no namespace boundary, no endpoints and dependencies |
 | ADR-0024 | Unchanged |
 | ADR-0025 | Unchanged; the logs subresource is the first candidate for a virtual resource |
+
+## Amendment: implementation findings
+
+2026-12-11. Phase 1 is implemented and verified end to end on Cozystack v1.8.
+Where the implementation departs from the decision above, this section
+prevails.
+
+### Builds use Kaniko, not BuildKit (§5)
+
+Rootless BuildKit does not run on Cozystack. Tenant namespaces enforce the
+baseline Pod Security Standard, which forbids the unconfined seccomp and
+AppArmor profiles BuildKit asks for, and Talos disables user namespaces, without
+which rootlesskit fails even under the runtime default profile. Kaniko needs
+neither and is the default builder. BuildKit stays available behind a flag for
+clusters that allow it.
+
+The concern stated in §5 still holds: Kaniko is barely maintained. Phase 2
+either moves to buildpacks, which R1 needs anyway, or runs BuildKit in a place
+that permits it. A Dockerfile build still does not satisfy R1.
+
+### Components are addons of the `Kubernetes` application (§3, open question 1)
+
+Answer to open question 1: neither of the two options. Cozystack v1.8 models
+the platform components of a tenant cluster as addons of its `Kubernetes`
+application (`certManager`, `ingressNginx`, …); `spec.components` enables them
+in `spec.addons` and reads their state from the addon HelmReleases. Component
+names are therefore Cozystack addon names. A component Cozystack has no addon
+for is out of reach in phase 1.
+
+Two further facts of the `Kubernetes` application shape `Environment`:
+
+- worker nodes are separate `KubernetesNodes` applications, one per node group,
+  which `Environment` creates and prunes; a node group runs the cluster
+  Kubernetes version unless it sets its own;
+- the application reports Ready once its release is installed; the cluster is
+  ready only when its workloads are ready as well.
+
+### Tenancy follows the Cozystack tenant hierarchy (§4)
+
+Cozystack labels a tenant namespace with every tenant above it rather than with
+one tenant label. "Within one tenant" therefore means within one top-level
+tenant: a child tenant may be granted access to an environment of its parent.
+Cross-tenant access (O8) remains open.
+
+### The universal chart is forked and published privately (§6)
+
+The Nixys universal chart is forked as `nxs-universal-chart` with a small
+patch set: the workload image is the default image of its containers, a single
+deployment runs it when the values declare none, and images pinned by digest
+are rendered without a tag. The fork and every platform artifact (controller
+image, Helm chart, package repository) are published to a private OCI registry,
+so a cluster installs the platform with pull credentials.
+
+### Commit tracking polls (open question 4)
+
+`ImageBuild` polls its branch, every five minutes by default
+(`spec.pollInterval`). Git webhooks are not in phase 1.
